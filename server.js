@@ -1,9 +1,8 @@
-const crypto = require('crypto');
 const express = require('express');
 const bodyParser = require('body-parser');
 const { Sequelize, Model, DataTypes } = require('sequelize');
 
-const app = express();
+const server = express();
 const PORT = 3000;
 
 // Create Sequelize instance
@@ -21,15 +20,21 @@ User.init({
 // Sync models with database
 sequelize.sync();
 
-app.use(bodyParser.urlencoded({ extended: false }));
-app.use(bodyParser.json());
+server.use(bodyParser.urlencoded({ extended: false }));
+server.use(bodyParser.json());
 
-app.get('/', (req, res)=>{
+server.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', "*");
+  res.header('Access-Control-Allow-Headers', "*");
+  next();
+});
+
+server.get('/', (req, res)=>{
     res.status(200);
     res.send("Welcome to root URL of Server");
 });
 
-app.get('/save-user', async (req, res) => {
+server.get('/resolve-user', async (req, res) => {
     const data = req.query.hash;
 
     if (!data) {
@@ -38,18 +43,16 @@ app.get('/save-user', async (req, res) => {
         return;
     }
 
-    const hash = crypto.createHash('sha256').update(String(data), 'utf8').digest('hex');
-
     try {
-        let user = await User.findOne({ where: { hash } });
+        let user = await User.findOne({ where: { hash: data } });
         console.log(user);
 
         if (user) {
-            return res.status(200).json({ res: "true" });
+            return res.status(200).send("true");
         }
 
-        await User.create({ hash });
-        return res.status(200).json({ res: "false" });
+        await User.create({ hash: data });
+        return res.status(200).send("false");
 
     } catch (err) {
         console.error(err);
@@ -57,7 +60,7 @@ app.get('/save-user', async (req, res) => {
     }
 });
 
-app.listen(PORT, (error) =>{
+server.listen(PORT, (error) =>{
     if(!error)
         console.log("Server is Successfully Running, and App is listening on port "+ PORT);
     else
